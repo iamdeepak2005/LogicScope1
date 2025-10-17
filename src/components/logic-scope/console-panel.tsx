@@ -1,8 +1,8 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Wand2, Loader2, Terminal, ChevronDown, ChevronUp } from 'lucide-react';
+import { Wand2, Loader2 } from 'lucide-react';
 import { getAiSuggestions, type ExecutionResult } from '@/app/actions';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from '@/lib/utils';
@@ -17,7 +17,6 @@ type ConsolePanelProps = {
 export function ConsolePanel({ code, language, executionResult, isExecuting }: ConsolePanelProps) {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
-  const [isConsoleOpen, setIsConsoleOpen] = useState(true);
 
   const handleGetSuggestions = async () => {
     setIsLoadingSuggestions(true);
@@ -42,18 +41,20 @@ export function ConsolePanel({ code, language, executionResult, isExecuting }: C
                 </TabsList>
             </div>
             <TabsContent value="output" className="flex-grow p-4 min-h-0">
-                <ScrollArea className="h-full bg-background/50 rounded-md border p-2">
-                    {isExecuting && <p className="text-sm text-muted-foreground p-2">Running code...</p>}
-                    {executionResult && (
-                        <pre className="text-sm whitespace-pre-wrap p-2">
-                            <code className={cn("font-code", executionResult.status === 'error' ? 'text-red-500' : 'text-foreground/90')}>{executionResult.stdout || executionResult.stderr}</code>
-                        </pre>
-                    )}
-                    {!isExecuting && !executionResult && <p className="text-sm text-muted-foreground p-2">Click "Run" to execute the code.</p>}
-                </ScrollArea>
+                <div className="relative h-full">
+                    <ScrollArea className="absolute inset-0 bg-background/50 rounded-md border p-2">
+                        {isExecuting && <p className="text-sm text-muted-foreground p-2">Running code...</p>}
+                        {executionResult && (
+                            <pre className="text-sm whitespace-pre-wrap p-2">
+                                <code className={cn("font-code", executionResult.status === 'error' ? 'text-red-500' : 'text-foreground/90')}>{executionResult.stdout || executionResult.stderr}</code>
+                            </pre>
+                        )}
+                        {!isExecuting && !executionResult && <p className="text-sm text-muted-foreground p-2">Click "Run" to execute the code.</p>}
+                    </ScrollArea>
+                </div>
             </TabsContent>
-            <TabsContent value="ai-suggestions" className="flex-grow p-4 min-h-0">
-                 <div className="flex items-center justify-between mb-2">
+            <TabsContent value="ai-suggestions" className="flex-grow p-4 min-h-0 flex flex-col gap-2">
+                 <div className="flex items-center justify-between flex-shrink-0">
                     <h3 className="text-md font-semibold">AI Suggestions</h3>
                     <Button onClick={handleGetSuggestions} disabled={isLoadingSuggestions} size="sm">
                     {isLoadingSuggestions ? (
@@ -64,21 +65,23 @@ export function ConsolePanel({ code, language, executionResult, isExecuting }: C
                     Generate Suggestions
                     </Button>
                 </div>
-                <ScrollArea className="h-full bg-background/50 rounded-md border p-2">
-                    {isLoadingSuggestions && <p className="text-sm text-muted-foreground p-2">Generating suggestions from AI...</p>}
-                    {!isLoadingSuggestions && suggestions.length === 0 && (
-                    <div className="flex items-center justify-center h-full">
-                        <p className="text-sm text-muted-foreground">Click "Generate Suggestions" to get AI-powered feedback.</p>
-                    </div>
-                    )}
-                    <ul className="space-y-3 p-2">
-                    {suggestions.map((suggestion, index) => (
-                        <li key={index} className="text-sm text-foreground/90 leading-relaxed">
-                        <span className="font-bold text-primary mr-2">&bull;</span>{suggestion}
-                        </li>
-                    ))}
-                    </ul>
-                </ScrollArea>
+                <div className="relative flex-grow">
+                    <ScrollArea className="absolute inset-0 bg-background/50 rounded-md border p-2">
+                        {isLoadingSuggestions && <p className="text-sm text-muted-foreground p-2">Generating suggestions from AI...</p>}
+                        {!isLoadingSuggestions && suggestions.length === 0 && (
+                        <div className="flex items-center justify-center h-full">
+                            <p className="text-sm text-muted-foreground">Click "Generate Suggestions" to get AI-powered feedback.</p>
+                        </div>
+                        )}
+                        <ul className="space-y-3 p-2">
+                        {suggestions.map((suggestion, index) => (
+                            <li key={index} className="text-sm text-foreground/90 leading-relaxed">
+                            <span className="font-bold text-primary mr-2">&bull;</span>{suggestion}
+                            </li>
+                        ))}
+                        </ul>
+                    </ScrollArea>
+                </div>
             </TabsContent>
         </Tabs>
     </div>
