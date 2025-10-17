@@ -32,6 +32,11 @@ export function FixSuggestionDialog({
   const { theme } = useTheme();
 
   const editorTheme = theme === 'dark' ? 'logicscope-dark' : 'logicscope-light';
+  const editorOptions = { 
+    readOnly: true, 
+    minimap: { enabled: false },
+    wordWrap: 'on' as const
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -49,7 +54,7 @@ export function FixSuggestionDialog({
                     language={language}
                     value={originalCode}
                     theme={editorTheme}
-                    options={{ readOnly: true, minimap: { enabled: false } }}
+                    options={editorOptions}
                 />
             </div>
             <div className="h-full border rounded-md">
@@ -58,7 +63,7 @@ export function FixSuggestionDialog({
                     language={language}
                     value={suggestedCode}
                     theme={editorTheme}
-                    options={{ readOnly: true, minimap: { enabled: false } }}
+                    options={editorOptions}
                 />
             </div>
         </div>

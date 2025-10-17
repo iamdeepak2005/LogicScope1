@@ -35,7 +35,9 @@ const prompt = ai.definePrompt({
 
 You will receive a code snippet, the programming language it's written in, and a description of a specific error.
 
-Your task is to fix ONLY the specified error in the code and return the entire, complete, corrected code snippet. Do not add any new functionality, and do not provide any explanation, comments or markdown formatting. Only return the raw code.
+Your task is to fix ONLY the specified error in the code and return the entire, complete, corrected code snippet. 
+Ensure the returned code is well-formatted with proper indentation and line breaks.
+Do not add any new functionality, and do not provide any explanation, comments or markdown formatting. Only return the raw code.
 
 Language: {{{language}}}
 Error to fix: {{{error}}}
