@@ -3,3 +3,4 @@ config();
 
 import '@/ai/flows/explain-logic-flaws.ts';
 import '@/ai/flows/suggest-code-improvements.ts';
+import '@/ai/flows/fix-code-flaw.ts';

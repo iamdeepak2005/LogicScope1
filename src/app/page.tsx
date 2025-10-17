@@ -16,7 +16,7 @@ const initialCodeSamples = {
   c: '#include <stdio.h>\n\nint main() {\n  printf("Hello, C!");\n  while(true){}\n  return 0;\n}',
 };
 
-type Language = 'python' | 'c' | 'java';
+export type Language = 'python' | 'c' | 'java';
 
 export default function Home() {
   const [language, setLanguage] = useState<Language>('python');
@@ -119,7 +119,12 @@ export default function Home() {
           </ResizablePanel>
           <ResizableHandle withHandle />
           <ResizablePanel defaultSize={25} minSize={20} collapsible className="hidden lg:block">
-            <ErrorSidebar analysis={analysis} />
+            <ErrorSidebar 
+              analysis={analysis} 
+              code={code}
+              language={language}
+              onApplyFix={setCode}
+            />
           </ResizablePanel>
         </ResizablePanelGroup>
       </main>

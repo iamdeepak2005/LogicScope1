@@ -1,6 +1,7 @@
 'use server';
 
 import { suggestCodeImprovements } from '@/ai/flows/suggest-code-improvements';
+import { fixCodeFlaw } from '@/ai/flows/fix-code-flaw';
 
 export type CodeError = {
   line: number;
@@ -36,13 +37,6 @@ const mockLint = (code: string, language: 'python' | 'c' | 'java'): AnalysisResu
         if (line.match(/if .+( |)$/) && !trimmedLine.endsWith(':')) {
             results.syntax.push({ line: lineNumber, message: 'Missing colon at end of if statement' });
         }
-        if (trimmedLine.startsWith('return') && index + 1 < lines.length && lines[index + 1].trim() !== '') {
-            const currentIndent = line.search(/\S/);
-            const nextIndent = lines[index+1].search(/\S/);
-            if(nextIndent >= currentIndent) {
-                results.logic.push({ line: lineNumber + 1, message: 'Unreachable code detected after return statement.' });
-            }
-        }
         const assignmentInIf = /if\s+[^=]*\s=\s[^=]/.exec(line);
         if (assignmentInIf) {
             results.logic.push({ line: lineNumber, message: 'Assignment operator (=) used in conditional statement, did you mean (==)?' });
@@ -50,6 +44,13 @@ const mockLint = (code: string, language: 'python' | 'c' | 'java'): AnalysisResu
       }
       if(line.includes('while True') && !code.includes('break')) {
         results.logic.push({ line: lineNumber, message: 'Possible infinite loop. No break found.' });
+      }
+      if (trimmedLine.startsWith('return') && index + 1 < lines.length && lines[index + 1].trim() !== '') {
+          const currentIndent = line.search(/\S/);
+          const nextIndent = lines[index+1].search(/\S/);
+          if(nextIndent >= currentIndent && nextIndent !== -1) {
+              results.logic.push({ line: lineNumber + 1, message: 'Unreachable code detected after return statement.' });
+          }
       }
 
     }
@@ -60,49 +61,59 @@ const mockLint = (code: string, language: 'python' | 'c' | 'java'): AnalysisResu
         if (trimmedLine.length > 1 && !trimmedLine.endsWith(';') && !trimmedLine.endsWith('{') && !trimmedLine.endsWith('}') && !line.includes('main()')) {
             results.syntax.push({ line: lineNumber, message: 'Missing semicolon at end of statement' });
         }
-        if (trimmedLine.startsWith('return') && index + 1 < lines.length && lines[index + 1].trim() !== '}') {
-             results.logic.push({ line: lineNumber + 1, message: 'Unreachable code detected after return statement.' });
-        }
          const assignmentInIf = /if\s*\([^=]*\s=\s[^=][^)]*\)/.exec(line);
         if (assignmentInIf) {
             results.logic.push({ line: lineNumber, message: 'Assignment operator (=) used in conditional statement, did you mean (==)?' });
         }
       }
-      if(line.includes('while(true)') && !code.includes('break')) {
+       if(line.includes('while(true)') && !code.includes('break')) {
         results.logic.push({ line: lineNumber, message: 'Possible infinite loop. No break found.' });
       }
+       if (trimmedLine.startsWith('return') && index + 1 < lines.length && lines[index + 1].trim() !== '}') {
+             results.logic.push({ line: lineNumber + 1, message: 'Unreachable code detected after return statement.' });
+        }
     }
   });
 
-  // Unused variable check (simple version)
-  const declaredVars = new Set<string>();
-  const usedVars = new Set<string>();
-  
-  lines.forEach((line, index) => {
-    const isComment = line.trim().startsWith('#') || line.trim().startsWith('//');
-    if(isComment) return;
+  // Unused variable check
+    const varRegexPython = /([a-zA-Z_][a-zA-Z0-9_]*)\s*=/g;
+    const varRegexCJ = /(?:int|String|char|float|double|long)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=?/g;
+    const declaredVars = new Map<string, { line: number, used: boolean }>();
 
-    let match;
-    if (language === 'python') {
-        const varRegex = /([a-zA-Z_][a-zA-Z0-9_]*)\s*=/g;
-        while((match = varRegex.exec(line)) !== null) {
-            if(match[1] !== 'if' && match[1] !== 'while' && match[1] !== 'for') {
-              declaredVars.add(match[1]);
+    lines.forEach((line, index) => {
+        const isComment = line.trim().startsWith('#') || line.trim().startsWith('//');
+        if (isComment) return;
+
+        let match;
+        const regex = language === 'python' ? varRegexPython : varRegexCJ;
+        while ((match = regex.exec(line)) !== null) {
+            const varName = match[1];
+            if (varName && !declaredVars.has(varName)) {
+                declaredVars.set(varName, { line: index + 1, used: false });
             }
         }
-        declaredVars.forEach(v => {
-            const useRegex = new RegExp(`\\b${v}\\b`, 'g');
-            if ((code.match(useRegex) || []).length <= 1) {
-                // This is a naive check, will have false positives
+    });
+
+    lines.forEach((line, index) => {
+        declaredVars.forEach((value, key) => {
+            if (index + 1 > value.line) {
+                 const useRegex = new RegExp(`\\b${key}\\b`, 'g');
+                 if(line.match(useRegex)) {
+                     const assignmentRegex = language === 'python' ? new RegExp(`\\b${key}\\b\\s*=`) : new RegExp(`(?:int|String|char|float|double|long)\\s+\\b${key}\\b\\s*=?`);
+                     if(!line.match(assignmentRegex)) {
+                        value.used = true;
+                     }
+                 }
             }
         });
-    } else { // C / Java
-        const varRegex = /(?:int|String|char|float|double|long)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=?/g;
-         while((match = varRegex.exec(line)) !== null) {
-            declaredVars.add(match[1]);
+    });
+
+    declaredVars.forEach((value, key) => {
+        if (!value.used) {
+            results.logic.push({ line: value.line, message: `Unused variable: '${key}' is declared but never used.` });
         }
-    }
-  });
+    });
+
 
   return results;
 };
@@ -135,6 +146,23 @@ export async function getAiSuggestions(
         console.error("Error getting AI suggestions:", error);
         return ["An error occurred while fetching AI suggestions."];
     }
+}
+
+export async function getAiFix(
+  code: string,
+  language: 'python' | 'c' | 'java',
+  error: string
+): Promise<{ fixedCode: string }> {
+  if (!code.trim()) {
+    return { fixedCode: '' };
+  }
+  try {
+    const result = await fixCodeFlaw({ code, language, error });
+    return result;
+  } catch (error) {
+    console.error('Error getting AI fix:', error);
+    return { fixedCode: '' };
+  }
 }
 
 export async function executeCode(

@@ -41,7 +41,8 @@ export function CodeEditor({ code, language, onCodeChange, analysis }: CodeEdito
         },
     });
   };
-
+  
+  // This useEffect handles updating markers without changing the cursor position
   useEffect(() => {
     if (editorRef.current && window.monaco) {
         const monaco = window.monaco;
@@ -51,7 +52,7 @@ export function CodeEditor({ code, language, onCodeChange, analysis }: CodeEdito
                 ...analysis.syntax.map(e => ({
                     startLineNumber: e.line,
                     endLineNumber: e.line,
-                    startColumn: model.getLineFirstNonWhitespaceColumn(e.line),
+                    startColumn: model.getLineFirstNonWhitespaceColumn(e.line) || 1,
                     endColumn: model.getLineLength(e.line) + 1,
                     message: e.message,
                     severity: monaco.MarkerSeverity.Error,
@@ -67,7 +68,7 @@ export function CodeEditor({ code, language, onCodeChange, analysis }: CodeEdito
                 ...analysis.logic.map(e => ({
                     startLineNumber: e.line,
                     endLineNumber: e.line,
-                    startColumn: 1,
+                    startColumn: model.getLineFirstNonWhitespaceColumn(e.line) || 1,
                     endColumn: model.getLineLength(e.line) + 1,
                     message: e.message,
                     severity: monaco.MarkerSeverity.Info,
@@ -77,6 +78,17 @@ export function CodeEditor({ code, language, onCodeChange, analysis }: CodeEdito
         }
     }
   }, [analysis]);
+
+  // This useEffect handles updating the code from external changes, preserving cursor
+  useEffect(() => {
+    if (editorRef.current && editorRef.current.getValue() !== code) {
+        const currentState = editorRef.current.saveViewState();
+        editorRef.current.setValue(code);
+        if (currentState) {
+            editorRef.current.restoreViewState(currentState);
+        }
+    }
+  }, [code]);
 
   return (
     <div className="h-full w-full font-code">
