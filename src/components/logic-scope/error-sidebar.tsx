@@ -123,7 +123,7 @@ export function ErrorSidebar({ analysis, code, language, onApplyFix }: ErrorSide
       ) : (
         <Accordion type="multiple" className="w-full" defaultValue={['syntax', 'imports', 'logic']}>
           <ErrorCategory title="Syntax Errors" errors={syntax} icon={<AlertTriangle className="text-red-500" />} code={code} language={language} onApplyFix={onApplyFix} isFixable />
-          <ErrorCategory title="Import Warnings" errors={imports} icon={<FileWarning className="text-yellow-500" />} code={code} language={language} onApplyFix={onApplyFix} />
+          <ErrorCategory title="Import Warnings" errors={imports} icon={<FileWarning className="text-yellow-500" />} code={code} language={language} onApplyFix={onApplyFix} isFixable />
           <ErrorCategory title="Logic Flaws" errors={logic} icon={<Lightbulb className="text-blue-400" />} code={code} language={language} onApplyFix={onApplyFix} isFixable />
         </Accordion>
       )}
