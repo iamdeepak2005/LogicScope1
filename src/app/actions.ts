@@ -27,51 +27,56 @@ const mockLint = (code: string, language: 'python' | 'c' | 'java'): AnalysisResu
   lines.forEach((line, index) => {
     const lineNumber = index + 1;
     const trimmedLine = line.trim();
+    const isComment = language === 'python' ? trimmedLine.startsWith('#') : trimmedLine.startsWith('//');
 
-    if (language === 'python') {
-      const isComment = trimmedLine.startsWith('#');
-      if (!isComment) {
-        if (trimmedLine.startsWith('import ') && !line.includes(' as ') && code.split(line.split(' ')[1].trim()).length - 1 <= 1) {
-            results.imports.push({ line: lineNumber, message: `Unused import: '${line.split(' ')[1]}'` });
+    if (!isComment) {
+        if (language === 'python') {
+            if (trimmedLine.startsWith('import ') && !line.includes(' as ') && code.split(line.split(' ')[1].trim()).length - 1 <= 1) {
+                results.imports.push({ line: lineNumber, message: `Unused import: '${line.split(' ')[1]}'` });
+            }
+            if (line.match(/if .+( |)$/) && !trimmedLine.endsWith(':')) {
+                results.syntax.push({ line: lineNumber, message: 'Missing colon at end of if statement' });
+            }
+            const assignmentInIf = /if\s+[^=]*\s=\s[^=]/.exec(line);
+            if (assignmentInIf) {
+                results.logic.push({ line: lineNumber, message: 'Assignment operator (=) used in conditional statement, did you mean (==)?' });
+            }
         }
-        if (line.match(/if .+( |)$/) && !trimmedLine.endsWith(':')) {
-            results.syntax.push({ line: lineNumber, message: 'Missing colon at end of if statement' });
-        }
-        const assignmentInIf = /if\s+[^=]*\s=\s[^=]/.exec(line);
-        if (assignmentInIf) {
-            results.logic.push({ line: lineNumber, message: 'Assignment operator (=) used in conditional statement, did you mean (==)?' });
-        }
-      }
-      if(line.includes('while True') && !code.includes('break')) {
-        results.logic.push({ line: lineNumber, message: 'Possible infinite loop. No break found.' });
-      }
-      if (trimmedLine.startsWith('return') && index + 1 < lines.length && lines[index + 1].trim() !== '') {
-          const currentIndent = line.search(/\S/);
-          const nextIndent = lines[index+1].search(/\S/);
-          if(nextIndent >= currentIndent && nextIndent !== -1) {
-              results.logic.push({ line: lineNumber + 1, message: 'Unreachable code detected after return statement.' });
-          }
-      }
 
+        if (language === 'c' || language === 'java') {
+            if (trimmedLine.length > 1 && !trimmedLine.endsWith(';') && !trimmedLine.endsWith('{') && !trimmedLine.endsWith('}') && !line.includes('main()')) {
+                results.syntax.push({ line: lineNumber, message: 'Missing semicolon at end of statement' });
+            }
+            const assignmentInIf = /if\s*\([^=]*\s=\s[^=][^)]*\)/.exec(line);
+            if (assignmentInIf) {
+                results.logic.push({ line: lineNumber, message: 'Assignment operator (=) used in conditional statement, did you mean (==)?' });
+            }
+        }
+    }
+    
+    if(line.includes('while True') || line.includes('while(true)')) {
+        if (!code.includes('break')) {
+             results.logic.push({ line: lineNumber, message: 'Possible infinite loop. No break found.' });
+        }
     }
 
-    if (language === 'c' || language === 'java') {
-      const isComment = trimmedLine.startsWith('//') || (language === 'c' && trimmedLine.startsWith('#'));
-      if (!isComment) {
-        if (trimmedLine.length > 1 && !trimmedLine.endsWith(';') && !trimmedLine.endsWith('{') && !trimmedLine.endsWith('}') && !line.includes('main()')) {
-            results.syntax.push({ line: lineNumber, message: 'Missing semicolon at end of statement' });
-        }
-         const assignmentInIf = /if\s*\([^=]*\s=\s[^=][^)]*\)/.exec(line);
-        if (assignmentInIf) {
-            results.logic.push({ line: lineNumber, message: 'Assignment operator (=) used in conditional statement, did you mean (==)?' });
-        }
+    if (trimmedLine.startsWith('return')) {
+      const currentIndent = line.search(/\S/);
+      if (index + 1 < lines.length) {
+          const nextLine = lines[index+1];
+          const nextIndent = nextLine.search(/\S/);
+          const nextLineTrimmed = nextLine.trim();
+
+          if(language === 'python') {
+              if (nextIndent >= currentIndent && nextLineTrimmed !== '') {
+                  results.logic.push({ line: lineNumber + 1, message: 'Unreachable code detected after return statement.' });
+              }
+          } else { // C or Java
+              if (nextLineTrimmed !== '}') {
+                   results.logic.push({ line: lineNumber + 1, message: 'Unreachable code detected after return statement.' });
+              }
+          }
       }
-       if(line.includes('while(true)') && !code.includes('break')) {
-        results.logic.push({ line: lineNumber, message: 'Possible infinite loop. No break found.' });
-      }
-       if (trimmedLine.startsWith('return') && index + 1 < lines.length && lines[index + 1].trim() !== '}') {
-             results.logic.push({ line: lineNumber + 1, message: 'Unreachable code detected after return statement.' });
-        }
     }
   });
 
@@ -169,27 +174,36 @@ export async function executeCode(
   code: string,
   language: 'python' | 'c' | 'java'
 ): Promise<ExecutionResult> {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    
-    if (language === 'python') {
-        if (code.includes('print("Hello, Python!")')) {
-            return { stdout: 'Hello, Python!\n', stderr: '', status: 'success' };
-        }
-    }
-    if (language === 'java') {
-        if (code.includes('System.out.println("Hello, Java!")')) {
-            return { stdout: 'Hello, Java!\n', stderr: '', status: 'success' };
-        }
-    }
-    if (language === 'c') {
-        if (code.includes('printf("Hello, C!")')) {
-            return { stdout: 'Hello, C!\n', stderr: '', status: 'success' };
-        }
-    }
-    
-    if(code.includes('error')) {
-        return { stdout: '', stderr: `Traceback (most recent call last):\n  File "<stdin>", line 1, in <module>\nNameError: name 'error' is not defined`, status: 'error' };
-    }
+    try {
+        const response = await fetch('http://localhost:8000/execute', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ code, language }),
+        });
 
-    return { stdout: 'Execution finished.\n', stderr: '', status: 'success' };
+        if (!response.ok) {
+            const errorText = await response.text();
+            return {
+                stdout: '',
+                stderr: `API Error: ${response.statusText} - ${errorText}`,
+                status: 'error',
+            };
+        }
+
+        const result: { output: string; error: string; success: boolean } = await response.json();
+        
+        return {
+            stdout: result.output,
+            stderr: result.error,
+            status: result.success ? 'success' : 'error',
+        };
+    } catch (error: any) {
+        return {
+            stdout: '',
+            stderr: `Failed to connect to execution service: ${error.message}`,
+            status: 'error',
+        };
+    }
 }

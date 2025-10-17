@@ -45,8 +45,9 @@ export function ConsolePanel({ code, language, executionResult, isExecuting }: C
                     <ScrollArea className="absolute inset-0 bg-background/50 rounded-md border p-2">
                         {isExecuting && <p className="text-sm text-muted-foreground p-2">Running code...</p>}
                         {executionResult && (
-                            <pre className="text-sm whitespace-pre-wrap p-2">
-                                <code className={cn("font-code", executionResult.status === 'error' ? 'text-red-500' : 'text-foreground/90')}>{executionResult.stdout || executionResult.stderr}</code>
+                            <pre className="text-sm whitespace-pre-wrap p-2 font-code">
+                                {executionResult.stdout && <code className="text-foreground/90">{executionResult.stdout}</code>}
+                                {executionResult.stderr && <code className="text-red-500">{executionResult.stderr}</code>}
                             </pre>
                         )}
                         {!isExecuting && !executionResult && <p className="text-sm text-muted-foreground p-2">Click "Run" to execute the code.</p>}
