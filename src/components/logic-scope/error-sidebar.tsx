@@ -100,6 +100,7 @@ const ErrorCategory = ({
             originalCode={code}
             suggestedCode={suggestedFix}
             onConfirm={handleConfirmFix}
+            language={language}
           />
         )}
       </AccordionContent>

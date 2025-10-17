@@ -12,6 +12,7 @@ import Editor from '@monaco-editor/react';
 import { useTheme } from '@/components/providers/theme-provider';
 import { useEffect, useRef } from 'react';
 import type { editor } from 'monaco-editor';
+import { type Language } from '@/app/page';
 
 type FixSuggestionDialogProps = {
   isOpen: boolean;
@@ -19,6 +20,7 @@ type FixSuggestionDialogProps = {
   originalCode: string;
   suggestedCode: string;
   onConfirm: () => void;
+  language: Language;
 };
 
 export function FixSuggestionDialog({
@@ -27,6 +29,7 @@ export function FixSuggestionDialog({
   originalCode,
   suggestedCode,
   onConfirm,
+  language,
 }: FixSuggestionDialogProps) {
   const { theme } = useTheme();
   const editorRef = useRef<editor.IDiffEditor | null>(null);
@@ -57,8 +60,8 @@ export function FixSuggestionDialog({
       },
     });
 
-    const originalModel = monaco.editor.createModel(originalCode, 'text/plain');
-    const modifiedModel = monaco.editor.createModel(suggestedCode, 'text/plain');
+    const originalModel = monaco.editor.createModel(originalCode, language);
+    const modifiedModel = monaco.editor.createModel(suggestedCode, language);
 
     editor.setModel({
       original: originalModel,
@@ -68,10 +71,15 @@ export function FixSuggestionDialog({
 
   useEffect(() => {
     if (isOpen && editorRef.current) {
-        const originalModel = editorRef.current.getModel()?.original;
-        const modifiedModel = editorRef.current.getModel()?.modified;
-        if(originalModel) originalModel.setValue(originalCode);
-        if(modifiedModel) modifiedModel.setValue(suggestedCode);
+        const models = editorRef.current.getModel();
+        if (models) {
+            if (models.original.getValue() !== originalCode) {
+                models.original.setValue(originalCode);
+            }
+            if (models.modified.getValue() !== suggestedCode) {
+                models.modified.setValue(suggestedCode);
+            }
+        }
     }
   }, [isOpen, originalCode, suggestedCode]);
 
@@ -89,6 +97,7 @@ export function FixSuggestionDialog({
                 height="100%"
                 original={originalCode}
                 modified={suggestedCode}
+                language={language}
                 onMount={handleEditorDidMount}
                 theme={theme === 'dark' ? 'logicscope-dark-diff' : 'logicscope-light-diff'}
                 options={{
