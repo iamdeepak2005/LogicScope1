@@ -25,13 +25,17 @@ const mockLint = (code: string, language: 'python' | 'c' | 'java'): AnalysisResu
 
   lines.forEach((line, index) => {
     const lineNumber = index + 1;
+    const trimmedLine = line.trim();
 
     if (language === 'python') {
-      if (line.trim().startsWith('import ') && !line.includes(' as ') && code.split(line.split(' ')[1].trim()).length - 1 <= 1) {
-        results.imports.push({ line: lineNumber, message: `Unused import: '${line.split(' ')[1]}'` });
-      }
-      if (line.match(/if .+( |)$/) && !line.trim().endsWith(':')) {
-        results.syntax.push({ line: lineNumber, message: 'Missing colon at end of if statement' });
+      const isComment = trimmedLine.startsWith('#');
+      if (!isComment) {
+        if (trimmedLine.startsWith('import ') && !line.includes(' as ') && code.split(line.split(' ')[1].trim()).length - 1 <= 1) {
+            results.imports.push({ line: lineNumber, message: `Unused import: '${line.split(' ')[1]}'` });
+        }
+        if (line.match(/if .+( |)$/) && !trimmedLine.endsWith(':')) {
+            results.syntax.push({ line: lineNumber, message: 'Missing colon at end of if statement' });
+        }
       }
       if(line.includes('while True') && !code.includes('break')) {
         results.logic.push({ line: lineNumber, message: 'Possible infinite loop. No break found.' });
@@ -39,8 +43,11 @@ const mockLint = (code: string, language: 'python' | 'c' | 'java'): AnalysisResu
     }
 
     if (language === 'c' || language === 'java') {
-      if (line.trim().length > 1 && !line.trim().endsWith(';') && !line.trim().endsWith('{') && !line.trim().endsWith('}') && !line.trim().startsWith('#') && !line.trim().startsWith('//') && !line.includes('main()')) {
-        results.syntax.push({ line: lineNumber, message: 'Missing semicolon at end of statement' });
+      const isComment = trimmedLine.startsWith('//') || (language === 'c' && trimmedLine.startsWith('#'));
+      if (!isComment) {
+        if (trimmedLine.length > 1 && !trimmedLine.endsWith(';') && !trimmedLine.endsWith('{') && !trimmedLine.endsWith('}') && !line.includes('main()')) {
+            results.syntax.push({ line: lineNumber, message: 'Missing semicolon at end of statement' });
+        }
       }
       if(line.includes('while(true)') && !code.includes('break')) {
         results.logic.push({ line: lineNumber, message: 'Possible infinite loop. No break found.' });
