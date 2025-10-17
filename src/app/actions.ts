@@ -13,6 +13,12 @@ export type AnalysisResult = {
   logic: CodeError[];
 };
 
+export type ExecutionResult = {
+    stdout: string;
+    stderr: string;
+    status: 'success' | 'error';
+};
+
 const mockLint = (code: string, language: 'python' | 'c' | 'java'): AnalysisResult => {
   const results: AnalysisResult = { syntax: [], imports: [], logic: [] };
   const lines = code.split('\n');
@@ -73,4 +79,33 @@ export async function getAiSuggestions(
         console.error("Error getting AI suggestions:", error);
         return ["An error occurred while fetching AI suggestions."];
     }
+}
+
+export async function executeCode(
+  code: string,
+  language: 'python' | 'c' | 'java'
+): Promise<ExecutionResult> {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    
+    if (language === 'python') {
+        if (code.includes('print("Hello, Python!")')) {
+            return { stdout: 'Hello, Python!\n', stderr: '', status: 'success' };
+        }
+    }
+    if (language === 'java') {
+        if (code.includes('System.out.println("Hello, Java!")')) {
+            return { stdout: 'Hello, Java!\n', stderr: '', status: 'success' };
+        }
+    }
+    if (language === 'c') {
+        if (code.includes('printf("Hello, C!")')) {
+            return { stdout: 'Hello, C!\n', stderr: '', status: 'success' };
+        }
+    }
+    
+    if(code.includes('error')) {
+        return { stdout: '', stderr: `Traceback (most recent call last):\n  File "<stdin>", line 1, in <module>\nNameError: name 'error' is not defined`, status: 'error' };
+    }
+
+    return { stdout: 'Execution finished.\n', stderr: '', status: 'success' };
 }

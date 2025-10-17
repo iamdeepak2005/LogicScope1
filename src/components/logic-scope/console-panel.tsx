@@ -1,21 +1,26 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Wand2, Loader2 } from 'lucide-react';
-import { getAiSuggestions } from '@/app/actions';
+import { Wand2, Loader2, Terminal, ChevronDown, ChevronUp } from 'lucide-react';
+import { getAiSuggestions, type ExecutionResult } from '@/app/actions';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { cn } from '@/lib/utils';
 
 type ConsolePanelProps = {
   code: string;
   language: 'python' | 'c' | 'java';
+  executionResult: ExecutionResult | null;
+  isExecuting: boolean;
 };
 
-export function ConsolePanel({ code, language }: ConsolePanelProps) {
+export function ConsolePanel({ code, language, executionResult, isExecuting }: ConsolePanelProps) {
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
+  const [isConsoleOpen, setIsConsoleOpen] = useState(true);
 
   const handleGetSuggestions = async () => {
-    setIsLoading(true);
+    setIsLoadingSuggestions(true);
     setSuggestions([]);
     try {
       const result = await getAiSuggestions(code, language);
@@ -23,38 +28,59 @@ export function ConsolePanel({ code, language }: ConsolePanelProps) {
     } catch (error) {
       setSuggestions(['Failed to get AI suggestions. Please try again.']);
     } finally {
-      setIsLoading(false);
+      setIsLoadingSuggestions(false);
     }
   };
 
   return (
-    <div className="h-64 border-t p-4 bg-card flex flex-col">
-      <div className="flex items-center justify-between mb-2">
-        <h3 className="text-md font-semibold">AI Suggestions</h3>
-        <Button onClick={handleGetSuggestions} disabled={isLoading} size="sm">
-          {isLoading ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Wand2 className="mr-2 h-4 w-4" />
-          )}
-          Generate Suggestions
-        </Button>
-      </div>
-      <ScrollArea className="flex-grow bg-background/50 rounded-md border p-2">
-        {isLoading && <p className="text-sm text-muted-foreground p-2">Generating suggestions from AI...</p>}
-        {!isLoading && suggestions.length === 0 && (
-          <div className="flex items-center justify-center h-full">
-            <p className="text-sm text-muted-foreground">Click "Generate Suggestions" to get AI-powered feedback.</p>
-          </div>
-        )}
-        <ul className="space-y-3 p-2">
-          {suggestions.map((suggestion, index) => (
-            <li key={index} className="text-sm text-foreground/90 leading-relaxed">
-              <span className="font-bold text-primary mr-2">&bull;</span>{suggestion}
-            </li>
-          ))}
-        </ul>
-      </ScrollArea>
+    <div className="h-full flex flex-col bg-card">
+        <Tabs defaultValue="output" className="flex-grow flex flex-col min-h-0">
+            <div className="flex items-center px-4 pt-2 border-b">
+                <TabsList>
+                    <TabsTrigger value="output">Output</TabsTrigger>
+                    <TabsTrigger value="ai-suggestions">AI Suggestions</TabsTrigger>
+                </TabsList>
+            </div>
+            <TabsContent value="output" className="flex-grow p-4 min-h-0">
+                <ScrollArea className="h-full bg-background/50 rounded-md border p-2">
+                    {isExecuting && <p className="text-sm text-muted-foreground p-2">Running code...</p>}
+                    {executionResult && (
+                        <pre className="text-sm whitespace-pre-wrap p-2">
+                            <code className={cn("font-code", executionResult.status === 'error' ? 'text-red-500' : 'text-foreground/90')}>{executionResult.stdout || executionResult.stderr}</code>
+                        </pre>
+                    )}
+                    {!isExecuting && !executionResult && <p className="text-sm text-muted-foreground p-2">Click "Run" to execute the code.</p>}
+                </ScrollArea>
+            </TabsContent>
+            <TabsContent value="ai-suggestions" className="flex-grow p-4 min-h-0">
+                 <div className="flex items-center justify-between mb-2">
+                    <h3 className="text-md font-semibold">AI Suggestions</h3>
+                    <Button onClick={handleGetSuggestions} disabled={isLoadingSuggestions} size="sm">
+                    {isLoadingSuggestions ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                        <Wand2 className="mr-2 h-4 w-4" />
+                    )}
+                    Generate Suggestions
+                    </Button>
+                </div>
+                <ScrollArea className="h-full bg-background/50 rounded-md border p-2">
+                    {isLoadingSuggestions && <p className="text-sm text-muted-foreground p-2">Generating suggestions from AI...</p>}
+                    {!isLoadingSuggestions && suggestions.length === 0 && (
+                    <div className="flex items-center justify-center h-full">
+                        <p className="text-sm text-muted-foreground">Click "Generate Suggestions" to get AI-powered feedback.</p>
+                    </div>
+                    )}
+                    <ul className="space-y-3 p-2">
+                    {suggestions.map((suggestion, index) => (
+                        <li key={index} className="text-sm text-foreground/90 leading-relaxed">
+                        <span className="font-bold text-primary mr-2">&bull;</span>{suggestion}
+                        </li>
+                    ))}
+                    </ul>
+                </ScrollArea>
+            </TabsContent>
+        </Tabs>
     </div>
   );
 }
