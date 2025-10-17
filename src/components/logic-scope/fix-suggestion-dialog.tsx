@@ -33,12 +33,15 @@ export function FixSuggestionDialog({
 }: FixSuggestionDialogProps) {
   const { theme } = useTheme();
   const editorRef = useRef<editor.IDiffEditor | null>(null);
+  const monacoRef = useRef<typeof import('monaco-editor') | null>(null);
 
   const handleEditorDidMount = (
     editor: editor.IDiffEditor,
     monaco: typeof import('monaco-editor')
   ) => {
     editorRef.current = editor;
+    monacoRef.current = monaco;
+
     monaco.editor.defineTheme('logicscope-dark-diff', {
       base: 'vs-dark',
       inherit: true,
@@ -59,29 +62,30 @@ export function FixSuggestionDialog({
         'diffEditor.removedTextBackground': '#ff99994d',
       },
     });
-
-    const originalModel = monaco.editor.createModel(originalCode, language);
-    const modifiedModel = monaco.editor.createModel(suggestedCode, language);
-
-    editor.setModel({
-      original: originalModel,
-      modified: modifiedModel,
-    });
   };
 
   useEffect(() => {
-    if (isOpen && editorRef.current) {
-        const models = editorRef.current.getModel();
-        if (models) {
-            if (models.original.getValue() !== originalCode) {
-                models.original.setValue(originalCode);
-            }
-            if (models.modified.getValue() !== suggestedCode) {
-                models.modified.setValue(suggestedCode);
-            }
+    if (isOpen && editorRef.current && monacoRef.current) {
+        const editor = editorRef.current;
+        const monaco = monacoRef.current;
+        const currentModel = editor.getModel();
+
+        if (
+            !currentModel ||
+            currentModel.original.getValue() !== originalCode ||
+            currentModel.modified.getValue() !== suggestedCode ||
+            currentModel.original.getLanguageId() !== language
+        ) {
+            const originalModel = monaco.editor.createModel(originalCode, language);
+            const modifiedModel = monaco.editor.createModel(suggestedCode, language);
+            
+            editor.setModel({
+                original: originalModel,
+                modified: modifiedModel,
+            });
         }
     }
-  }, [isOpen, originalCode, suggestedCode]);
+  }, [isOpen, originalCode, suggestedCode, language]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -95,8 +99,6 @@ export function FixSuggestionDialog({
         <div className="flex-grow min-h-0">
             <Editor
                 height="100%"
-                original={originalCode}
-                modified={suggestedCode}
                 language={language}
                 onMount={handleEditorDidMount}
                 theme={theme === 'dark' ? 'logicscope-dark-diff' : 'logicscope-light-diff'}
