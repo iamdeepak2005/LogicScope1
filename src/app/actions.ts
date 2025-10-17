@@ -36,10 +36,22 @@ const mockLint = (code: string, language: 'python' | 'c' | 'java'): AnalysisResu
         if (line.match(/if .+( |)$/) && !trimmedLine.endsWith(':')) {
             results.syntax.push({ line: lineNumber, message: 'Missing colon at end of if statement' });
         }
+        if (trimmedLine.startsWith('return') && index + 1 < lines.length && lines[index + 1].trim() !== '') {
+            const currentIndent = line.search(/\S/);
+            const nextIndent = lines[index+1].search(/\S/);
+            if(nextIndent >= currentIndent) {
+                results.logic.push({ line: lineNumber + 1, message: 'Unreachable code detected after return statement.' });
+            }
+        }
+        const assignmentInIf = /if\s+[^=]*\s=\s[^=]/.exec(line);
+        if (assignmentInIf) {
+            results.logic.push({ line: lineNumber, message: 'Assignment operator (=) used in conditional statement, did you mean (==)?' });
+        }
       }
       if(line.includes('while True') && !code.includes('break')) {
         results.logic.push({ line: lineNumber, message: 'Possible infinite loop. No break found.' });
       }
+
     }
 
     if (language === 'c' || language === 'java') {
@@ -48,10 +60,47 @@ const mockLint = (code: string, language: 'python' | 'c' | 'java'): AnalysisResu
         if (trimmedLine.length > 1 && !trimmedLine.endsWith(';') && !trimmedLine.endsWith('{') && !trimmedLine.endsWith('}') && !line.includes('main()')) {
             results.syntax.push({ line: lineNumber, message: 'Missing semicolon at end of statement' });
         }
+        if (trimmedLine.startsWith('return') && index + 1 < lines.length && lines[index + 1].trim() !== '}') {
+             results.logic.push({ line: lineNumber + 1, message: 'Unreachable code detected after return statement.' });
+        }
+         const assignmentInIf = /if\s*\([^=]*\s=\s[^=][^)]*\)/.exec(line);
+        if (assignmentInIf) {
+            results.logic.push({ line: lineNumber, message: 'Assignment operator (=) used in conditional statement, did you mean (==)?' });
+        }
       }
       if(line.includes('while(true)') && !code.includes('break')) {
         results.logic.push({ line: lineNumber, message: 'Possible infinite loop. No break found.' });
       }
+    }
+  });
+
+  // Unused variable check (simple version)
+  const declaredVars = new Set<string>();
+  const usedVars = new Set<string>();
+  
+  lines.forEach((line, index) => {
+    const isComment = line.trim().startsWith('#') || line.trim().startsWith('//');
+    if(isComment) return;
+
+    let match;
+    if (language === 'python') {
+        const varRegex = /([a-zA-Z_][a-zA-Z0-9_]*)\s*=/g;
+        while((match = varRegex.exec(line)) !== null) {
+            if(match[1] !== 'if' && match[1] !== 'while' && match[1] !== 'for') {
+              declaredVars.add(match[1]);
+            }
+        }
+        declaredVars.forEach(v => {
+            const useRegex = new RegExp(`\\b${v}\\b`, 'g');
+            if ((code.match(useRegex) || []).length <= 1) {
+                // This is a naive check, will have false positives
+            }
+        });
+    } else { // C / Java
+        const varRegex = /(?:int|String|char|float|double|long)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=?/g;
+         while((match = varRegex.exec(line)) !== null) {
+            declaredVars.add(match[1]);
+        }
     }
   });
 
