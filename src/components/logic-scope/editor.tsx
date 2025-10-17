@@ -48,8 +48,11 @@ export function CodeEditor({ code, language, onCodeChange, analysis }: CodeEdito
         const monaco = window.monaco;
         const model = editorRef.current.getModel();
         if (model) {
+            const lineCount = model.getLineCount();
+            const isValidLine = (line: number) => line > 0 && line <= lineCount;
+
             const markers: editor.IMarkerData[] = [
-                ...analysis.syntax.map(e => ({
+                ...analysis.syntax.filter(e => isValidLine(e.line)).map(e => ({
                     startLineNumber: e.line,
                     endLineNumber: e.line,
                     startColumn: model.getLineFirstNonWhitespaceColumn(e.line) || 1,
@@ -57,7 +60,7 @@ export function CodeEditor({ code, language, onCodeChange, analysis }: CodeEdito
                     message: e.message,
                     severity: monaco.MarkerSeverity.Error,
                 })),
-                ...analysis.imports.map(e => ({
+                ...analysis.imports.filter(e => isValidLine(e.line)).map(e => ({
                     startLineNumber: e.line,
                     endLineNumber: e.line,
                     startColumn: 1,
@@ -65,7 +68,7 @@ export function CodeEditor({ code, language, onCodeChange, analysis }: CodeEdito
                     message: e.message,
                     severity: monaco.MarkerSeverity.Warning,
                 })),
-                ...analysis.logic.map(e => ({
+                ...analysis.logic.filter(e => isValidLine(e.line)).map(e => ({
                     startLineNumber: e.line,
                     endLineNumber: e.line,
                     startColumn: model.getLineFirstNonWhitespaceColumn(e.line) || 1,
